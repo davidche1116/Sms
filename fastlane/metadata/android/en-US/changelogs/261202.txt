@@ -1,0 +1,1 @@
+Resign release builds with the 1.9.0 certificate so an update installs over 1.9.0. 1.10.0 was debug-signed and Flyme rejected it as an incompatible package.

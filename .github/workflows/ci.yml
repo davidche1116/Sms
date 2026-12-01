@@ -103,3 +103,8 @@ jobs:
 
       - name: Build release APK
         run: flutter build apk --release
+
+      - name: Verify release signature
+        run: |
+          chmod +x tool/verify_release_apk.sh
+          ./tool/verify_release_apk.sh build/app/outputs/flutter-apk/app-release.apk

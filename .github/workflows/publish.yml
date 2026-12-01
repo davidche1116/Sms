@@ -59,6 +59,8 @@ jobs:
           cd android
           ./gradlew :app:testDebugUnitTest
 
+      # 四个 secrets 都在时覆盖仓库内钥匙。缺任何一个就用仓库里的 sms.keystore。
+      # 标签发布不允许 debug 签名：后面的证书校验失败会中止发布。
       - name: Check signing secrets
         id: signing
         env:
@@ -71,10 +73,10 @@ jobs:
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Signing secrets incomplete. Publishing debug-signed APKs. Add KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD, and KEY_ALIAS. See docs/distribution.md."
+            echo "Using the keystore committed in the repository."
           fi
 
-      - name: Setup signing key
+      - name: Setup signing key from secrets
         if: steps.signing.outputs.available == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -95,6 +97,14 @@ jobs:
             exit 1
           fi
           test -s android/app/key/sms.keystore
+
+      - name: Require release keystore
+        run: |
+          test -f android/key.properties
+          test -s android/app/key/sms.keystore
+          grep -q '^sms.requireReleaseSigning=' android/gradle.properties \
+            && sed -i 's/^sms.requireReleaseSigning=.*/sms.requireReleaseSigning=true/' android/gradle.properties \
+            || echo 'sms.requireReleaseSigning=true' >> android/gradle.properties
 
       - name: Build universal and per-ABI APKs
         run: |
@@ -126,9 +136,13 @@ jobs:
           )
           find dist -type f -print
 
+      - name: Verify release signatures
+        run: |
+          set -euo pipefail
+          chmod +x tool/verify_release_apk.sh
+          ./tool/verify_release_apk.sh dist/sms-*.apk
+
       - name: Write release notes
-        env:
-          SIGNED: ${{ steps.signing.outputs.available }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME}"
@@ -143,11 +157,7 @@ jobs:
           {
             echo "# SMS Cleaner ${VERSION}"
             echo
-            if [ "$SIGNED" = "true" ]; then
-              echo "Signed with the release keystore from Actions secrets."
-            else
-              echo "> **Debug-signed.** \`KEYSTORE_BASE64\`, \`STORE_PASSWORD\`, \`KEY_PASSWORD\`, and \`KEY_ALIAS\` are not all set, so these APKs use the Android debug keystore. They are fine for a smoke test and must not be listed on IzzyOnDroid or F-Droid. Setup: [\`docs/distribution.md\`](https://github.com/davidche1116/Sms/blob/${VERSION}/docs/distribution.md)."
-            fi
+            echo "Signed with the same certificate as 1.9.0 (\`CN=sms\`, SHA-256 \`172fa47b456bfc4667320ae6d87b33c8791b8b2ade48b412dbd5005525909ce3\`)."
             echo
             cat changelog-section.md
             echo

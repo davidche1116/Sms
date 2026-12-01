@@ -62,25 +62,18 @@ Requires Flutter 3.50.1 / Dart 3.14 (pinned in `.github/flutter-version`), Andro
 
 ## Release signing
 
-Signing material is not in git. Create these locally:
+Release builds use the keystore in the repo, the same certificate as 1.9.0 (`CN=sms`):
 
-- `android/key.properties` — `storePassword`, `keyPassword`, `keyAlias`, `storeFile`
-- `android/app/key/sms.keystore` — keystore (`storeFile` is relative to `android/app/`)
-
-```properties
-storePassword=***
-keyPassword=***
-keyAlias=***
-storeFile=key/sms.keystore
-```
+- `android/key.properties`
+- `android/app/key/sms.keystore` (`storeFile` is relative to `android/app/`)
 
 ```bash
 flutter build apk --release
 ```
 
-If `key.properties` is missing, release falls back to the debug signature (local testing only).
+If those files are missing, a local release falls back to the debug signature. A version-tag build does not: it fails unless the APK certificate SHA-256 is `172fa47b456bfc4667320ae6d87b33c8791b8b2ade48b412dbd5005525909ce3`.
 
-GitHub tag builds use the same fallback. To sign release APKs, add Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and `KEY_ALIAS`. See [docs/distribution.md](docs/distribution.md) for the tag workflow, per-ABI artifact names, and what is prepared for F-Droid / IzzyOnDroid.
+Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and `KEY_ALIAS`, when all four are set, replace the in-repo key for that job. The certificate check still applies. See [docs/distribution.md](docs/distribution.md).
 
 ## Project structure
 

@@ -4,9 +4,13 @@
 Git 标签与现有约定一致，**不带 `v` 前缀**：`1.10.0`、`1.9.0`。
 CI 里的 Flutter 版本钉在 [`.github/flutter-version`](../.github/flutter-version)。
 
-## GitHub Actions secrets
+## 签名
 
-正式签名的 Release APK 需要这四个仓库 secrets。缺任何一个，标签流程仍会出包并发布 GitHub Release，但 APK 使用 debug 签名，发布说明里会写明。这种包只能冒烟，不能交给 IzzyOnDroid 或 F-Droid。
+默认使用仓库里的 `android/key.properties` 和 `android/app/key/sms.keystore`，证书与 1.9.0 相同（SHA-256 `172fa47b456bfc4667320ae6d87b33c8791b8b2ade48b412dbd5005525909ce3`）。
+
+下面四个 Actions secrets **都配置时**才覆盖仓库内的钥匙。标签发布在 `apksigner` 核对证书失败时直接失败，不会退回 debug 签名，也不会发布 GitHub Release。
+
+## GitHub Actions secrets（可选覆盖）
 
 | Secret | 内容 |
 | --- | --- |
@@ -123,9 +127,11 @@ Version lives in `pubspec.yaml` (`1.10.0+261201` = versionName + versionCode).
 Tags follow the existing convention and have **no `v` prefix**: `1.10.0`, `1.9.0`.
 CI pins Flutter in [`.github/flutter-version`](../.github/flutter-version).
 
-## Signing secrets
+## Signing
 
-A signed Release APK needs all four repository secrets. If any one is missing, the tag workflow still builds and publishes a GitHub Release, using the debug keystore, and the release notes say so. Those APKs are a smoke test only. Do not list them on IzzyOnDroid or F-Droid.
+Tag builds use `android/key.properties` and `android/app/key/sms.keystore` from the repo (same certificate as 1.9.0, SHA-256 `172fa47b456bfc4667320ae6d87b33c8791b8b2ade48b412dbd5005525909ce3`). The four Actions secrets below override those files only when all four are set. If `apksigner` does not see that certificate, the tag job fails and does not publish a Release. There is no debug-key fallback on a tag.
+
+## Signing secrets (optional override)
 
 | Secret | Value |
 | --- | --- |

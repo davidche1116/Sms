@@ -47,10 +47,8 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# 发布签名密钥不再随仓库分发（安全）：使用 CI Secrets + 本地手动配置
-# 本地开发者需在 android/ 下手动创建 key.properties 和 key/sms.keystore
-android/key.properties
-android/app/key/*.keystore
+# 发布签名随仓库分发，与 1.9.0 同一把钥匙（维护者已知公开）。
+# 四个 Actions secrets 若同时存在，则覆盖仓库里的 key.properties 和 sms.keystore。
 keystore.properties
 *.p12
 *.pem

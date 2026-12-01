@@ -17,7 +17,7 @@ flutter test test/sms_repository_test.dart            # single file
 flutter test --plain-name "test name"  # single test
 flutter run                            # needs a device/emulator
 flutter build apk --debug
-flutter build apk --release            # signed via android/key.properties + android/app/key/sms.keystore; falls back to debug signature if key.properties missing
+flutter build apk --release            # signed with the in-repo sms.keystore (same cert as 1.9.0); debug fallback only if that file is missing. Tag builds refuse the debug key.
 cd android && ./gradlew :app:testDebugUnitTest   # Kotlin/JUnit native tests
 dart run flutter_launcher_icons        # regenerate launcher icons
 ```
