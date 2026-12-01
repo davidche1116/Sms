@@ -5,6 +5,13 @@
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-01
+
+### Fixed
+
+- fix(release): 1.10.0 的 GitHub Release 用了 debug 签名，魅族 Flyme 覆盖安装 1.9.0 时提示「不兼容安装包」。1.10.1 改回与 1.9.0 相同的仓库内证书（`CN=sms`，SHA-256 `172fa47b…9ce3`）。标签发布不再退回 debug 签名，证书不对就中止发布
+- ci: `tool/verify_release_apk.sh` 用 apksigner 核对证书，并核对 versionName / versionCode 与 pubspec 一致且高于 261201
+
 ## [1.10.0] - 2026-12-01
 
 在 Flutter 3.50.1（Dart 3.14.0）上重新对齐工具链。界面与短信/彩信行为保持不变，`applicationId` 仍为 `com.dc16.sms`。

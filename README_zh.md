@@ -62,25 +62,18 @@ flutter build apk --release
 
 ## 发布签名
 
-签名材料不入库。本地请自行创建：
+release 使用仓库里的密钥，证书与 1.9.0 相同（`CN=sms`）：
 
-- `android/key.properties` — `storePassword`、`keyPassword`、`keyAlias`、`storeFile`
-- `android/app/key/sms.keystore` — 密钥库（`storeFile` 相对 `android/app/`）
-
-```properties
-storePassword=***
-keyPassword=***
-keyAlias=***
-storeFile=key/sms.keystore
-```
+- `android/key.properties`
+- `android/app/key/sms.keystore`（`storeFile` 相对 `android/app/`）
 
 ```bash
 flutter build apk --release
 ```
 
-若缺少 `key.properties`，release 会回退 debug 签名（仅本地自测）。
+缺少这两份文件时，本地 release 才回退 debug 签名。版本标签构建不会：证书 SHA-256 不是 `172fa47b456bfc4667320ae6d87b33c8791b8b2ade48b412dbd5005525909ce3` 就失败。
 
-打版本标签时的 GitHub 构建同样如此。要让 Release APK 使用正式签名，请在 Actions secrets 中配置 `KEYSTORE_BASE64`、`STORE_PASSWORD`、`KEY_PASSWORD`、`KEY_ALIAS`。标签流程、按 ABI 拆分的文件名，以及为 F-Droid / IzzyOnDroid 准备的内容见 [docs/distribution.md](docs/distribution.md)。
+Actions secrets `KEYSTORE_BASE64`、`STORE_PASSWORD`、`KEY_PASSWORD`、`KEY_ALIAS` 四个都配置时，会覆盖仓库内的钥匙。证书校验仍然执行。详见 [docs/distribution.md](docs/distribution.md)。
 
 ## 项目结构
 

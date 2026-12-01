@@ -11,8 +11,8 @@
 
 ## 已知事项：仓库内包含签名密钥
 
-\ndroid/key.properties\ 与 \ndroid/app/key/sms.keystore\ **随仓库分发**（与 1.x 一致），
-便于任意机器直接出可安装的 release 包。这意味着：
+`android/key.properties` 与 `android/app/key/sms.keystore` **随仓库分发**（与 1.9.0 同一证书），
+便于任意机器直接出可覆盖安装的 release 包。这意味着：
 
 - 任何拿到仓库的人都能产出与本应用**同签名**的 APK；
 - 从 Release 安装的用户存在「同签名升级」的理论风险；

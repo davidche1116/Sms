@@ -7,14 +7,18 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// 发布签名：android/key.properties + android/app/key/sms.keystore（不入库）。
-// storeFile 相对 android/app/ 解析。无 key.properties 时 release 回退 debug 签名（仅本地自测）。
-// CI 在存在 KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD / KEY_ALIAS 时写入这两份文件。
+// 发布签名：仓库内 android/key.properties + android/app/key/sms.keystore（与 1.9.0 同一证书）。
+// storeFile 相对 android/app/ 解析。
+// CI 若同时配置了 KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD / KEY_ALIAS，会覆盖这两份文件。
+// 无 key.properties 时，普通 release 回退 debug 签名。标签发布传 -Psms.requireReleaseSigning=true，此时直接失败。
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
+
+// 标签发布必须用正式证书，禁止退回 debug 签名。
+val requireReleaseSigning = findProperty("sms.requireReleaseSigning")?.toString() == "true"
 
 // 本地默认只打 arm64-v8a。发布工作流写入 sms.abiFilters，用来打通用包和按 ABI 拆分的包。
 val smsAbiFilters: List<String> =
@@ -80,10 +84,13 @@ android {
 
     buildTypes {
         release {
-            // 有签名密钥时使用 release 签名；没有时回退 debug 签名。
             signingConfig =
                 if (keystorePropertiesFile.exists()) {
                     signingConfigs.getByName("release")
+                } else if (requireReleaseSigning) {
+                    throw GradleException(
+                        "Release signing is required (android/key.properties + android/app/key/sms.keystore). Refusing the debug keystore.",
+                    )
                 } else {
                     signingConfigs.getByName("debug")
                 }
