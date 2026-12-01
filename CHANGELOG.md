@@ -5,6 +5,23 @@
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-01
+
+在 Flutter 3.50.1（Dart 3.14.0）上重新对齐工具链。界面与短信/彩信行为保持不变，`applicationId` 仍为 `com.dc16.sms`。
+
+### Changed
+
+- build: Flutter 3.50.1 / Dart 3.14.0。界面库迁到独立包 `material_ui` / `cupertino_ui`（3.50 起框架内 Material、Cupertino 已弃用）。文件选择和分享走系统界面，不需要兼容桥
+- build(android): AGP 9.0.1 → 9.5.3（纳入 Dependabot #36）、Gradle 9.8.2 → 9.9.2（纳入 Dependabot #35，含 wrapper jar）、Kotlin 2.4.21；`compileSdk` / `targetSdk` 继续跟 Flutter（API 36）；minSdk 仍为 29
+- build(android): 关闭 APK/AAB 里的 Google 依赖元数据块（`dependenciesInfo`），满足 IzzyOnDroid / F-Droid 的扫描要求（#9，感谢 @IzzySoft）
+- ci: 用 `.github/flutter-version` 把 CI 钉在 Flutter 3.50.1。标签推送会打通用包和按 ABI 拆分的包（`armeabi-v7a` / `arm64-v8a` / `x86_64`，versionCode 不加 ABI 偏移），并发布 GitHub Release（附本段 changelog）。签名密钥齐全时用正式签名，否则回退 debug 签名并在发布说明里写明
+- docs: 三语 README 更正签名材料不入库；新增 `docs/distribution.md` 与 fastlane 元数据（en-US / zh-CN / zh-TW）
+
+### Added
+
+- fastlane 目录（标题、短/长描述、1.10.0 更新说明、图标），供 F-Droid 与 IzzyOnDroid 读取
+- 发布产物命名：`sms-<version>.apk`（通用包，IzzyOnDroid 主包）以及 `sms-<version>-<abi>.apk`
+
 ## [1.9.0] - 2026-09-28
 
 1.9.0 在 1.8.0 之上做了一次结构性升级（界面 / 通道 / 彩信 / i18n / 分页），

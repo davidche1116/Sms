@@ -4,3 +4,7 @@ output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 output-dir: lib/generated
 nullable-getter: false
+# gen-l10n 仍从 flutter_localizations 引用已弃用的 Material/Cupertino 委托。
+# 应用自己的 MaterialApp 使用 material_ui / cupertino_ui 的委托。
+header: |
+  // ignore_for_file: deprecated_member_use

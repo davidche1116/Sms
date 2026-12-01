@@ -1,0 +1,1 @@
+Browse, filter, export, and delete SMS/MMS. Data stays on your device.

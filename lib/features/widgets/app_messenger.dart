@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// 统一的 SnackBar 工具，标准时长 2 秒。
 class AppMessenger {

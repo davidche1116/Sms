@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SMS Cleaner（短信清理）— local-first Android SMS/MMS browse / filter / export / delete tool. Flutter 3.47+ (Dart 3.13+) UI over a Kotlin MethodChannel bridge. minSdk 29 (Android 10). No network upload; everything stays on device.
+SMS Cleaner（短信清理）— local-first Android SMS/MMS browse / filter / export / delete tool. Flutter 3.50.1 (Dart 3.14.0) UI over a Kotlin MethodChannel bridge. minSdk 29 (Android 10). No network upload; everything stays on device.
 
 ## Commands
 
@@ -22,7 +22,7 @@ cd android && ./gradlew :app:testDebugUnitTest   # Kotlin/JUnit native tests
 dart run flutter_launcher_icons        # regenerate launcher icons
 ```
 
-CI (`.github/workflows/ci.yml`) runs exactly: gen-l10n → analyze → `flutter test` → `:app:testDebugUnitTest` → debug APK, with Java 17 + Flutter stable.
+CI (`.github/workflows/ci.yml`) pins Flutter from `.github/flutter-version` and runs: gen-l10n → `dart format` → analyze → `flutter test` → `:app:testDebugUnitTest` → debug APK → release APK (signed when `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and `KEY_ALIAS` are set; otherwise the debug signature). Tag pushes run `.github/workflows/publish.yml`. Java 17.
 
 ## Architecture
 

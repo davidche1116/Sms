@@ -6,7 +6,7 @@
 
 | 依赖 | 要求 | 说明 |
 |------|------|------|
-| Flutter | stable（3.47+ / Dart 3.13+） | 推荐 [fvm](https://fvm.app/) |
+| Flutter | stable，与 `.github/flutter-version` 一致（当前 3.50.1 / Dart 3.14） | 推荐 [fvm](https://fvm.app/) |
 | Android SDK | minSdk 29 | Android Studio SDK Manager 或 `sdkmanager` |
 | JDK | **17** | 与 CI 对齐 |
 

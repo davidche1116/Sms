@@ -1,0 +1,1 @@
+Flutter 3.50.1 / Dart 3.14. The message screen is unchanged. Release builds can be split per ABI, and the Google dependency-metadata block is omitted for IzzyOnDroid and F-Droid.
