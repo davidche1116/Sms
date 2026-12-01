@@ -3,19 +3,20 @@ name: Build and publish
 on:
   push:
     tags:
-      - '[0-9]+.[0-9]+.[0-9]+*'
+      - "[0-9]+.[0-9]+.[0-9]+*"
 
-# 防止多个 tag 同时构建产生并发发布。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
-# 使用自动注入的 GITHUB_TOKEN 创建 Release；需 contents: write（默认只读会 403）。
 permissions:
   contents: write
 
 jobs:
-  build:
+  release:
+    name: Test, build APKs, publish Release
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -24,12 +25,17 @@ jobs:
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          cache: gradle
           java-version: "17"
+          cache: gradle
 
-      - name: Setup Flutter (stable)
+      - name: Read pinned Flutter version
+        id: flutter_pin
+        run: echo "version=$(tr -d '[:space:]' < .github/flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ steps.flutter_pin.outputs.version }}
           channel: stable
           cache: true
 
@@ -39,8 +45,11 @@ jobs:
       - name: Pub get
         run: flutter pub get
 
+      - name: Generate l10n
+        run: flutter gen-l10n
+
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --fatal-infos --fatal-warnings
 
       - name: Test
         run: flutter test
@@ -50,32 +59,128 @@ jobs:
           cd android
           ./gradlew :app:testDebugUnitTest
 
-      # 签名材料从 CI Secrets 注入（不再随仓库分发）。
+      - name: Check signing secrets
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets incomplete. Publishing debug-signed APKs. Add KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD, and KEY_ALIAS. See docs/distribution.md."
+          fi
+
       - name: Setup signing key
+        if: steps.signing.outputs.available == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           mkdir -p android/app/key
-          echo "storePassword=${{ secrets.STORE_PASSWORD }}" > android/key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
-          echo "storeFile=key/sms.keystore" >> android/key.properties
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/key/sms.keystore
+          umask 077
+          cat > android/key.properties <<EOF
+          storePassword=${STORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=key/sms.keystore
+          EOF
+          if ! printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/key/sms.keystore; then
+            echo "::error::KEYSTORE_BASE64 is not valid base64"
+            exit 1
+          fi
+          test -s android/app/key/sms.keystore
 
-      - name: Build release APK
-        run: flutter build apk --release
+      - name: Build universal and per-ABI APKs
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          # 三个 ABI 进同一个 universal，再按 ABI 拆包。versionCode 不加 ABI 偏移，
+          # 避免拆分包比通用包版本号更高、挡住下一次升级。
+          grep -q '^sms.abiFilters=' android/gradle.properties \
+            && sed -i 's/^sms.abiFilters=.*/sms.abiFilters=armeabi-v7a,arm64-v8a,x86_64/' android/gradle.properties \
+            || echo 'sms.abiFilters=armeabi-v7a,arm64-v8a,x86_64' >> android/gradle.properties
+          grep -q '^force-version-code-ignoring-abi=' android/gradle.properties \
+            && sed -i 's/^force-version-code-ignoring-abi=.*/force-version-code-ignoring-abi=true/' android/gradle.properties \
+            || echo 'force-version-code-ignoring-abi=true' >> android/gradle.properties
 
-      - name: Release APK
+          PLATFORMS="android-arm,android-arm64,android-x64"
+          mkdir -p dist
+
+          flutter build apk --release --split-per-abi --target-platform "$PLATFORMS"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/sms-${VERSION}-armeabi-v7a.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/sms-${VERSION}-arm64-v8a.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/sms-${VERSION}-x86_64.apk"
+
+          flutter build apk --release --target-platform "$PLATFORMS"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/sms-${VERSION}.apk"
+
+          (
+            cd dist
+            sha256sum sms-*.apk > SHA256SUMS
+          )
+          find dist -type f -print
+
+      - name: Write release notes
+        env:
+          SIGNED: ${{ steps.signing.outputs.available }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME}"
+          awk -v ver="$VERSION" '
+            $0 ~ "^## \\[" ver "\\]" { found=1; print; next }
+            found && $0 ~ "^## \\[" { exit }
+            found { print }
+          ' CHANGELOG.md > changelog-section.md
+          if [ ! -s changelog-section.md ]; then
+            printf '## %s\n\nSee CHANGELOG.md.\n' "$VERSION" > changelog-section.md
+          fi
+          {
+            echo "# SMS Cleaner ${VERSION}"
+            echo
+            if [ "$SIGNED" = "true" ]; then
+              echo "Signed with the release keystore from Actions secrets."
+            else
+              echo "> **Debug-signed.** \`KEYSTORE_BASE64\`, \`STORE_PASSWORD\`, \`KEY_PASSWORD\`, and \`KEY_ALIAS\` are not all set, so these APKs use the Android debug keystore. They are fine for a smoke test and must not be listed on IzzyOnDroid or F-Droid. Setup: [\`docs/distribution.md\`](https://github.com/davidche1116/Sms/blob/${VERSION}/docs/distribution.md)."
+            fi
+            echo
+            cat changelog-section.md
+            echo
+            echo "### Artifacts"
+            echo
+            echo "- \`sms-${VERSION}.apk\` — universal APK. This is the file IzzyOnDroid should pick up."
+            echo "- \`sms-${VERSION}-armeabi-v7a.apk\`"
+            echo "- \`sms-${VERSION}-arm64-v8a.apk\`"
+            echo "- \`sms-${VERSION}-x86_64.apk\`"
+            echo "- \`SHA256SUMS\`"
+            echo
+            echo "Every APK of this tag shares the pubspec \`versionCode\` (no per-ABI offset)."
+            echo
+            echo "IzzyOnDroid URL pattern:"
+            echo
+            echo "\`https://github.com/davidche1116/Sms/releases/download/%version%/sms-%version%.apk\`"
+            echo
+            echo "Tags have no \`v\` prefix (\`${VERSION}\`)."
+          } > release-notes.md
+
+      - name: Publish GitHub Release
         uses: softprops/action-gh-release@v3
-        if: startsWith(github.ref, 'refs/tags/')
         with:
-          files: |
-            build/app/outputs/flutter-apk/*.apk
-          draft: true
+          name: ${{ github.ref_name }}
+          body_path: release-notes.md
+          draft: false
+          prerelease: false
+          files: dist/*
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Archive APK
+      - name: Archive APKs
         uses: actions/upload-artifact@v7
         with:
-          name: sms
-          path: |
-            build/app/outputs/flutter-apk/*.apk
-          retention-days: 7
+          name: sms-${{ github.ref_name }}
+          path: dist/*
+          retention-days: 14

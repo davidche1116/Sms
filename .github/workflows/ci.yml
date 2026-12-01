@@ -6,13 +6,17 @@ on:
   pull_request:
     branches: [main, dev]
 
-# 全流程只跑 analyze / test / Kotlin 单测 / debug APK。
-# release 构建需要签名材料，从 CI Secrets 注入（不再随仓库分发）。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# format / analyze / test / Kotlin 单测 / debug APK，并再打一次 release
+# 以验证 R8。正式签名只在四个 secrets 都存在时启用。
 jobs:
   analyze-test-build:
-    name: Analyze, Test & Debug APK
+    name: Format, analyze, test, build
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -24,9 +28,14 @@ jobs:
           java-version: "17"
           cache: gradle
 
-      - name: Setup Flutter (stable)
+      - name: Read pinned Flutter version
+        id: flutter_pin
+        run: echo "version=$(tr -d '[:space:]' < .github/flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: ${{ steps.flutter_pin.outputs.version }}
           channel: stable
           cache: true
 
@@ -45,52 +54,52 @@ jobs:
       - name: Analyze
         run: flutter analyze --fatal-infos --fatal-warnings
 
-      - name: Test with coverage
-        run: flutter test --coverage
+      - name: Test
+        run: flutter test
 
-      - name: Upload coverage
-        uses: actions/upload-artifact@v7
-        with:
-          name: coverage
-          path: coverage/lcov.info
-
-      # Kotlin/Robolectric-or-JUnit 原生单测（ChannelCodes / SmsAccess / OnceResult）。
-      # TODO: 建议后续引入 ktlint 对 android/ 下的 Kotlin 代码做静态检查（当前 analysis_options.yaml
-      # 的 analyzer.exclude 排除了 android/**，Kotlin 侧无 Dart 分析器覆盖）。
       - name: Android unit tests
         run: |
           cd android
           ./gradlew :app:testDebugUnitTest
 
-      # --debug 会走 Android 工具链（含 compileDebugKotlin），验证 Kotlin 侧能编过。
       - name: Build debug APK
         run: flutter build apk --debug
 
-      # secrets 上下文不允许出现在 if 条件里（GitHub 限制，否则整个工作流文件无效），
-      # 先经 env 把「签名材料是否已配置」转成步骤输出，再供后续 if 判断。
-      # Dependabot / fork PR 拿不到 Actions secrets → available=false → 跳过签名，
-      # release 构建回退 debug 签名，仅验证 R8/minify 配置可用。
+      # secrets 不能直接写进 if。先变成步骤输出。
+      # Dependabot 与 fork PR 读不到 secrets，available=false，release 回退 debug 签名。
       - name: Check signing secrets
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
             echo "available=true" >> "$GITHUB_OUTPUT"
           else
             echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets incomplete (KEYSTORE_BASE64, STORE_PASSWORD, KEY_PASSWORD, KEY_ALIAS). Release APK will use the debug signature."
           fi
 
-      # release 构建走 R8 混淆 + 正式签名，验证 minify 配置与签名材料可用。
       - name: Setup signing key
-        if: ${{ steps.signing.outputs.available == 'true' }}
+        if: steps.signing.outputs.available == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           mkdir -p android/app/key
-          echo "storePassword=${{ secrets.STORE_PASSWORD }}" > android/key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
-          echo "storeFile=key/sms.keystore" >> android/key.properties
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/key/sms.keystore
+          umask 077
+          cat > android/key.properties <<EOF
+          storePassword=${STORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=key/sms.keystore
+          EOF
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/key/sms.keystore
+          test -s android/app/key/sms.keystore
 
       - name: Build release APK
         run: flutter build apk --release

@@ -1,0 +1,1 @@
+升級到 Flutter 3.50.1 / Dart 3.14。簡訊介面不變。發布包可依 ABI 拆分，並去掉 IzzyOnDroid 與 F-Droid 不接受的 Google 依賴中繼資料區塊。

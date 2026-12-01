@@ -12,18 +12,19 @@ on:
           - master
           - stable
       build_release:
-        description: "Build release APK (uses repo signing)"
+        description: "Build release APK (signs when secrets exist)"
         default: false
         required: false
         type: boolean
 
-# 防止同一分支的多次手动触发并行执行。
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -35,7 +36,21 @@ jobs:
           cache: gradle
           java-version: "17"
 
-      - name: Setup Flutter
+      - name: Read pinned Flutter version
+        id: flutter_pin
+        if: inputs.flutter_channel == 'stable'
+        run: echo "version=$(tr -d '[:space:]' < .github/flutter-version)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Flutter (pinned stable)
+        if: inputs.flutter_channel == 'stable'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.flutter_pin.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Setup Flutter (pre-release channel)
+        if: inputs.flutter_channel != 'stable'
         uses: subosito/flutter-action@v2
         with:
           channel: ${{ inputs.flutter_channel }}
@@ -47,8 +62,11 @@ jobs:
       - name: Pub get
         run: flutter pub get
 
+      - name: Generate l10n
+        run: flutter gen-l10n
+
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --fatal-infos --fatal-warnings
 
       - name: Test
         run: flutter test
@@ -61,16 +79,44 @@ jobs:
       - name: Build debug APK
         run: flutter build apk --debug
 
-      - name: Build release APK
-        if: ${{ inputs.build_release }}
+      - name: Check signing secrets
+        id: signing
+        if: inputs.build_release
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Signing secrets incomplete. Release APK will use the debug signature."
+          fi
+
+      - name: Setup signing key
+        if: inputs.build_release && steps.signing.outputs.available == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           mkdir -p android/app/key
-          echo "storePassword=${{ secrets.STORE_PASSWORD }}" > android/key.properties
-          echo "keyPassword=${{ secrets.KEY_PASSWORD }}" >> android/key.properties
-          echo "keyAlias=${{ secrets.KEY_ALIAS }}" >> android/key.properties
-          echo "storeFile=key/sms.keystore" >> android/key.properties
-          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > android/app/key/sms.keystore
-          flutter build apk --release
+          umask 077
+          cat > android/key.properties <<EOF
+          storePassword=${STORE_PASSWORD}
+          keyPassword=${KEY_PASSWORD}
+          keyAlias=${KEY_ALIAS}
+          storeFile=key/sms.keystore
+          EOF
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > android/app/key/sms.keystore
+          test -s android/app/key/sms.keystore
+
+      - name: Build release APK
+        if: inputs.build_release
+        run: flutter build apk --release
 
       - name: Archive APK
         uses: actions/upload-artifact@v7

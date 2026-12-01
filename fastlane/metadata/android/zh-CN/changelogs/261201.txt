@@ -1,0 +1,1 @@
+升级到 Flutter 3.50.1 / Dart 3.14。短信界面不变。发布包可按 ABI 拆分，并去掉 IzzyOnDroid 与 F-Droid 不接受的 Google 依赖元数据块。

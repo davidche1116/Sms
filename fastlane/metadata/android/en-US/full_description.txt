@@ -1,0 +1,14 @@
+SMS Cleaner is a local-first Android tool for browsing, filtering, exporting, and deleting SMS and MMS.
+
+Messages stay on the device. There is no account, no analytics, and no upload.
+
+• List grouped by date, with number, text, time, SIM, and an MMS badge
+• Filter by keyword, date, inbox / sent / MMS, same number, or same SIM
+• Multi-select delete. SMS and MMS are never deleted across each other's tables
+• Hide messages from the list without changing system data
+• Export and import CSV (RFC 4180). Import only inserts SMS and skips MMS rows
+• Permission screen for READ_SMS and the default SMS app role
+• Light, dark, and system theme. Simplified Chinese, Traditional Chinese, and English
+
+Deleting requires the default SMS app role and cannot be undone.
+MMS is listed from text parts. Slideshow media is not played inside the app.

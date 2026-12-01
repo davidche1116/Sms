@@ -58,20 +58,29 @@ flutter build apk --debug
 flutter build apk --release
 ```
 
-需要 Flutter 3.47+（Dart 3.13+），Android minSdk 29。
+需要 Flutter 3.50.1 / Dart 3.14（版本钉在 `.github/flutter-version`），Android minSdk 29。
 
 ## 发布签名
 
-release 使用随仓库分发的签名材料（与 1.x 一致）：
+签名材料不入库。本地请自行创建：
 
-- `android/key.properties` — 口令与别名
+- `android/key.properties` — `storePassword`、`keyPassword`、`keyAlias`、`storeFile`
 - `android/app/key/sms.keystore` — 密钥库（`storeFile` 相对 `android/app/`）
+
+```properties
+storePassword=***
+keyPassword=***
+keyAlias=***
+storeFile=key/sms.keystore
+```
 
 ```bash
 flutter build apk --release
 ```
 
 若缺少 `key.properties`，release 会回退 debug 签名（仅本地自测）。
+
+打版本标签时的 GitHub 构建同样如此。要让 Release APK 使用正式签名，请在 Actions secrets 中配置 `KEYSTORE_BASE64`、`STORE_PASSWORD`、`KEY_PASSWORD`、`KEY_ALIAS`。标签流程、按 ABI 拆分的文件名，以及为 F-Droid / IzzyOnDroid 准备的内容见 [docs/distribution.md](docs/distribution.md)。
 
 ## 项目结构
 

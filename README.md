@@ -58,20 +58,29 @@ flutter build apk --debug
 flutter build apk --release
 ```
 
-Requires Flutter 3.47+ (Dart 3.13+), Android minSdk 29.
+Requires Flutter 3.50.1 / Dart 3.14 (pinned in `.github/flutter-version`), Android minSdk 29.
 
 ## Release signing
 
-Release builds use signing material shipped with the repo (same as 1.x):
+Signing material is not in git. Create these locally:
 
-- `android/key.properties` — passwords and alias
+- `android/key.properties` — `storePassword`, `keyPassword`, `keyAlias`, `storeFile`
 - `android/app/key/sms.keystore` — keystore (`storeFile` is relative to `android/app/`)
+
+```properties
+storePassword=***
+keyPassword=***
+keyAlias=***
+storeFile=key/sms.keystore
+```
 
 ```bash
 flutter build apk --release
 ```
 
 If `key.properties` is missing, release falls back to the debug signature (local testing only).
+
+GitHub tag builds use the same fallback. To sign release APKs, add Actions secrets `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, and `KEY_ALIAS`. See [docs/distribution.md](docs/distribution.md) for the tag workflow, per-ABI artifact names, and what is prepared for F-Droid / IzzyOnDroid.
 
 ## Project structure
 
