@@ -1,0 +1,1 @@
+Dependency updates: Gradle 9.9.3, Kotlin Android plugin 2.5.0, material_ui 1.13.0, cupertino_ui 1.1.8, and mockito-core 5.25.0. The message screen is unchanged.

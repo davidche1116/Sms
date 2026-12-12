@@ -5,6 +5,14 @@
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-12
+
+依赖升级。界面与短信/彩信行为保持不变，`applicationId` 仍为 `com.dc16.sms`。
+
+### Changed
+
+- build(deps): 纳入 Dependabot #40–#44：Gradle wrapper 9.9.2 → 9.9.3、mockito-core 5.24.0 → 5.25.0、material_ui 1.12.0 → 1.13.0、cupertino_ui 1.1.7 → 1.1.8、Kotlin Android 插件 2.4.21 → 2.5.0
+
 ## [1.10.1] - 2026-12-01
 
 ### Fixed
