@@ -78,6 +78,7 @@
   "sameSimSms": "Messages on this SIM",
   "copyAddress": "Copy number",
   "copiedAddress": "Number copied",
+  "viewFullMessage": "View full message",
   "copyBody": "Copy text",
   "copiedBody": "Text copied",
   "delete": "Delete",
