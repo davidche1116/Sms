@@ -101,11 +101,9 @@ class SmsCard extends StatelessWidget {
                               ],
                             ),
                           ),
-                        Text(
-                          e.bodyOf(l10n),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyLarge,
+                        _BodyPreview(
+                          text: e.bodyOf(l10n),
+                          viewFull: l10n.viewFullMessage,
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -151,6 +149,65 @@ class SmsCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// 列表只预览 3 行。超出时给出「查看全文」，点卡片即可在操作表里读完。
+///
+/// 1.9.0 起正文被截成省略号，点按不再展示全文（1.8.0 列表是完整正文）。
+class _BodyPreview extends StatelessWidget {
+  const _BodyPreview({required this.text, required this.viewFull});
+
+  final String text;
+  final String viewFull;
+
+  static const int previewLines = 3;
+
+  bool _overflows(BuildContext context, double maxWidth, TextStyle style) {
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      maxLines: previewLines,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      ellipsis: '\u2026',
+    )..layout(maxWidth: maxWidth);
+    final overflow = painter.didExceedMaxLines;
+    painter.dispose();
+    return overflow;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge;
+    final resolved = style ?? const TextStyle();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final overflow = _overflows(context, constraints.maxWidth, resolved);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              text,
+              maxLines: previewLines,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+            if (overflow)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  viewFull,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

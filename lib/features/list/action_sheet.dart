@@ -21,6 +21,7 @@ Future<void> showSmsActionSheet(
     isScrollControlled: true,
     builder: (ctx) {
       final l10n = AppLocalizations.of(ctx);
+      final body = e.bodyOf(l10n);
 
       return SafeArea(
         top: false,
@@ -54,6 +55,15 @@ Future<void> showSmsActionSheet(
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       subtitle: Text(l10n.simTime(e.sim, e.time())),
+                    ),
+                    const Divider(height: 1),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                      child: SelectableText(
+                        body,
+                        key: const Key('sms-full-body'),
+                        style: Theme.of(ctx).textTheme.bodyLarge,
+                      ),
                     ),
                     const Divider(height: 1),
                     ListTile(
@@ -93,9 +103,7 @@ Future<void> showSmsActionSheet(
                       title: Text(l10n.copyBody),
                       onTap: () {
                         Navigator.pop(ctx);
-                        unawaited(
-                          Clipboard.setData(ClipboardData(text: e.body)),
-                        );
+                        unawaited(Clipboard.setData(ClipboardData(text: body)));
                         AppMessenger.show(ctx, l10n.copiedBody);
                       },
                     ),
